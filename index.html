@@ -252,6 +252,14 @@ body.film .phone{height:min(50svh,calc(100svh - var(--bandh) - 150px))}
 }
 body.film .end{padding-bottom:calc(var(--bandh) + 16px)}
 body.film .ch,body.film .year,body.film .priv{padding-bottom:calc(var(--bandh) + 34svh)}
+/* phones */
+@media(max-width:800px){
+#snd,#get{transition:translate .25s,opacity .25s}
+body.tuck #snd,body.tuck #get{translate:0 -200%;opacity:0;pointer-events:none}
+.wg{touch-action:none}
+input[type=range]{min-height:40px}
+.end a:not(.btn){padding:.8rem .2rem}}
+@media(max-width:420px){.sw{gap:.4rem!important}.sw button{width:36px!important;height:36px!important}}
 </style>
 </head>
 <body>
@@ -507,5 +515,6 @@ $('#auto').onclick=startFilm;$('#fp').onclick=()=>setPaused(!film.paused);$('#fn
 addEventListener('keydown',e=>{if(!film.on||e.target.closest('button,input'))return;if(e.key===' '){e.preventDefault();setPaused(!film.paused)}if(e.key==='ArrowRight')scene(film.i+1);if(e.key==='ArrowLeft')scene(film.i-1);if(e.key==='Escape')endFilm()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&film.on)setPaused(true)});
 </script>
+<script>let y0=0;addEventListener('scroll',()=>{if(Math.abs(scrollY-y0)>8){document.body.classList.toggle('tuck',scrollY>y0&&scrollY>120);y0=scrollY}},{passive:true})</script>
 </body>
 </html>
