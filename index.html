@@ -409,10 +409,16 @@ $('#spin').addEventListener('click',()=>{$('#accept').textContent='Accept';$('#a
 
 /* sound effects, synthesised so nothing has to download */
 let ac,master,muted=false,nz;
-function unlock(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);if(navigator.audioSession)navigator.audioSession.type='playback'}if(ac.state!=='running')ac.resume()}
+function unlock(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();ac.onstatechange=sndLabel;master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);if(navigator.audioSession)navigator.audioSession.type='playback'}if(ac.state!=='running')ac.resume()}
+/* browsers only start audio after a tap, click or key press: scrolling does not count */
+let wasQuiet=true;
+const sndLabel=()=>$('#snd').textContent=muted?'Sound off':ac&&ac.state==='running'?'Sound on':'Tap for sound';
+const canPlay=()=>ac&&!muted&&(ac.state==='running'||navigator.userActivation?.isActive);
+['pointerdown','keydown'].forEach(n=>addEventListener(n,()=>{wasQuiet=!ac||ac.state!=='running'},true));
+sndLabel();
 ['pointerdown','touchend','click','keydown'].forEach(n=>addEventListener(n,unlock,{capture:true,passive:true}));
-function tone(f,d,o={}){if(!ac||muted)return;const t=ac.currentTime+(o.at||0),s=ac.createOscillator(),g=ac.createGain();s.type=o.type||'sine';s.frequency.setValueAtTime(f,t);if(o.to)s.frequency.exponentialRampToValueAtTime(o.to,t+d);g.gain.setValueAtTime(o.v||.1,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(g).connect(master);s.start(t);s.stop(t+d+.03)}
-function noise(d,f,to,v,at=0){if(!ac||muted)return;if(!nz){nz=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const a=nz.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const t=ac.currentTime+at,s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nz;q.type='bandpass';q.Q.value=1.2;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(master);s.start(t,Math.random()*.4,d)}
+function tone(f,d,o={}){if(!canPlay())return;const t=ac.currentTime+(o.at||0),s=ac.createOscillator(),g=ac.createGain();s.type=o.type||'sine';s.frequency.setValueAtTime(f,t);if(o.to)s.frequency.exponentialRampToValueAtTime(o.to,t+d);g.gain.setValueAtTime(o.v||.1,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(g).connect(master);s.start(t);s.stop(t+d+.03)}
+function noise(d,f,to,v,at=0){if(!canPlay())return;if(!nz){nz=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const a=nz.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const t=ac.currentTime+at,s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nz;q.type='bandpass';q.Q.value=1.2;q.frequency.setValueAtTime(f,t);q.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(master);s.start(t,Math.random()*.4,d)}
 const sfx={tick:f=>tone(f,.045,{type:'triangle',v:.06}),click:()=>tone(620,.07,{type:'square',v:.04,to:320}),pop:()=>tone(280,.2,{to:960,v:.18}),whoosh:()=>noise(.4,300,3400,.08),chime:()=>{tone(784,.28,{v:.11});tone(1175,.4,{v:.09,at:.09})},alarm:()=>{for(let i=0;i<5;i++)tone(i%2?660:940,.1,{type:'sawtooth',v:.05,at:i*.11})},ding:()=>{tone(988,.5,{v:.14});tone(1480,.6,{v:.07,at:.05})},buzz:()=>tone(150,.35,{type:'sawtooth',v:.1,to:70}),thunk:()=>tone(170,.16,{to:50,v:.25}),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,{type:'triangle',v:.1,at:i*.07}))};
 let sv=0,lt=0,ls='0',hiSeen=false,printed=false,padWas='';
 const lvl=v=>v>=200?4:v>=100?3:v>=50?2:v>0?1:0;
@@ -425,7 +431,7 @@ new MutationObserver(()=>{const c=$('#game').className;if(c===padWas)return;padW
 $$('.wg').forEach(w=>{w.addEventListener('pointerdown',()=>sfx.pop());w.addEventListener('pointerup',()=>sfx.thunk())});
 $('#r').addEventListener('input',()=>sfx.tick(300+ +$('#r').value));
 document.addEventListener('click',e=>{const b=e.target.closest('button,label.btn,a.btn');if(!b||b.id==='game'||b.id==='pay'||b.id==='back'||b.classList.contains('way'))return;if(b.closest('#days30'))b.className==='s'?(sfx.ding(),burst(b)):b.className==='x'?sfx.buzz():sfx.click();else if(b.id==='tile')sfx.thunk();else if(b.classList.contains('flip'))noise(.18,1800,500,.12);else if(b.hasAttribute('data-l'))sfx.whoosh();else sfx.click()});
-$('#snd').onclick=()=>{muted=!muted;if(master)master.gain.value=muted?0:1;$('#snd').textContent=muted?'Sound off':'Sound on';$('#fm').classList.toggle('off',muted)};
+$('#snd').onclick=()=>{muted=wasQuiet?false:!muted;wasQuiet=false;if(master)master.gain.value=muted?0:1;sndLabel();$('#fm').classList.toggle('off',muted)};
 $('#fm').onclick=()=>$('#snd').click();
 
 /* playful bits: confetti, the chai payment, talking mascot, sticker headlines */
